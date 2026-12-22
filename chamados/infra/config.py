@@ -23,6 +23,5 @@ class Config:
 
 
 class ErroDeConfiguracao(Exception):
-    # Classe filha da classe Exception, indica erro pelo nome.
-    # Configuração ausente ou inválida no .env.
-    """"""
+    # Classe filha da classe Exception, indica erro pelo nome.  
+    """Configuração ausente ou inválida no .env."""
