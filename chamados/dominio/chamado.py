@@ -1,8 +1,16 @@
 from chamados.dominio.enums import Prioridade, StatusChamado
-from chamados.excecoes import DadosInvalidos, EdicaoNaoPermitida
+from chamados.excecoes import DadosInvalidos, EdicaoNaoPermitida, TransicaoInvalida
 from datetime import datetime
 
 class Chamado():
+    _TRANSICOES = {
+        "assumir": ([StatusChamado.ABERTO], StatusChamado.EM_ANDAMENTO),
+        "cancelar": ([StatusChamado.ABERTO, StatusChamado.EM_ANDAMENTO], StatusChamado.CANCELADO),
+        "resolver": ([StatusChamado.EM_ANDAMENTO], StatusChamado.RESOLVIDO),
+        "fechar": ([StatusChamado.RESOLVIDO], StatusChamado.FECHADO),
+        "reabrir": ([StatusChamado.RESOLVIDO], StatusChamado.EM_ANDAMENTO),
+    }
+    
     def __init__(self,
                  id_solicitante: int,
                  titulo: str,
@@ -24,7 +32,7 @@ class Chamado():
         self._status = self._validar_status(status)
         self._aberto_em = aberto_em
         self._atualizado_em = atualizado_em
-    
+
     @property
     def id_solicitante(self):
         return self._id_solicitante
@@ -96,6 +104,30 @@ class Chamado():
 
         self._titulo = titulo_novo
         self._descricao = desc_novo
+
+    def _mudar_status(self, ordem):
+        origens, destino = self._TRANSICOES[ordem]
+        if self._status not in origens:
+            raise TransicaoInvalida(f"Não é possível {ordem} um chamado {self._status.value}.")
+        self._status = destino
+
+    def assumir(self, id_atendente):
+        if not isinstance(id_atendente, int):
+            raise DadosInvalidos("Informe um atendente válido")
+        self._mudar_status("assumir")
+        self._id_atendente = id_atendente
+
+    def cancelar(self):
+        self._mudar_status("cancelar")
+
+    def resolver(self):
+        self._mudar_status("resolver")
+
+    def fechar(self):
+        self._mudar_status("fechar")
+
+    def reabrir(self):
+        self._mudar_status("reabrir")
 
     def __repr__(self):
         return f"Chamado(id_solicitante={self.id_solicitante}, titulo='{self.titulo}', descricao='{self.descricao}', prioridade={self.prioridade.value}, id={self.id}, id_atendente={self.id_atendente}, status={self.status.value})"

@@ -1,5 +1,5 @@
 import pytest
-from chamados.excecoes import DadosInvalidos, EdicaoNaoPermitida
+from chamados.excecoes import DadosInvalidos, EdicaoNaoPermitida, TransicaoInvalida
 from chamados.dominio.chamado import Chamado
 from chamados.dominio.enums import Prioridade, StatusChamado
 
@@ -127,3 +127,82 @@ def test_str_mostra_os_dados_principais():
     assert "Sem internet" in texto
     assert "Prioridade: ALTA" in texto
     assert "Status: ABERTO" in texto
+
+#teste de mudança de status
+@pytest.mark.parametrize("status", [StatusChamado.ABERTO, StatusChamado.EM_ANDAMENTO])
+def test_cancelar(status):
+    chamado = criar_chamado(status=status)
+    chamado.cancelar()
+    assert chamado.status == StatusChamado.CANCELADO
+
+@pytest.mark.parametrize("status", [StatusChamado.CANCELADO, StatusChamado.RESOLVIDO, StatusChamado.FECHADO])
+def test_recusa_cancelar(status):
+    chamado = criar_chamado(status=status)
+    with pytest.raises(TransicaoInvalida, match="cancelar"):
+        chamado.cancelar()
+    assert chamado.status == status
+
+def test_resolver():
+    chamado = criar_chamado(status=StatusChamado.EM_ANDAMENTO)
+    chamado.resolver()
+    assert chamado.status == StatusChamado.RESOLVIDO
+
+@pytest.mark.parametrize("status", [StatusChamado.ABERTO, StatusChamado.CANCELADO, StatusChamado.RESOLVIDO, StatusChamado.FECHADO])
+def test_recusa_resolver(status):
+    chamado = criar_chamado(status=status)
+    with pytest.raises(TransicaoInvalida, match="resolver"):
+        chamado.resolver()
+    assert chamado.status == status
+
+def test_fechar():
+    chamado = criar_chamado(status=StatusChamado.RESOLVIDO)
+    chamado.fechar()
+    assert chamado.status == StatusChamado.FECHADO
+
+@pytest.mark.parametrize("status", [StatusChamado.ABERTO, StatusChamado.CANCELADO, StatusChamado.FECHADO, StatusChamado.EM_ANDAMENTO])
+def test_recusa_fechar(status):
+    chamado = criar_chamado(status=status)
+    with pytest.raises(TransicaoInvalida, match="fechar"):
+        chamado.fechar()
+    assert chamado.status == status
+
+def test_reabrir():
+    chamado = criar_chamado(status=StatusChamado.RESOLVIDO)
+    chamado.reabrir()
+    assert chamado.status == StatusChamado.EM_ANDAMENTO
+
+@pytest.mark.parametrize("status", [StatusChamado.ABERTO, StatusChamado.CANCELADO, StatusChamado.FECHADO, StatusChamado.EM_ANDAMENTO])
+def test_recusa_reabrir(status):
+    chamado = criar_chamado(status=status)
+    with pytest.raises(TransicaoInvalida, match="reabrir"):
+        chamado.reabrir()
+    assert chamado.status == status
+
+def test_assumir():
+    chamado = criar_chamado(status=StatusChamado.ABERTO)
+    id_atendente = 9
+    chamado.assumir(id_atendente=id_atendente)
+    assert chamado.status == StatusChamado.EM_ANDAMENTO
+    assert chamado.id_atendente == id_atendente
+
+@pytest.mark.parametrize("status", [StatusChamado.CANCELADO, StatusChamado.RESOLVIDO, StatusChamado.FECHADO, StatusChamado.EM_ANDAMENTO])
+def test_recusa_assumir(status):
+    chamado = criar_chamado(status=status)
+    with pytest.raises(TransicaoInvalida, match="assumir"):
+        chamado.assumir(id_atendente=8)
+    assert chamado.status == status
+
+def test_assumir_none_da_invalido():
+    chamado = criar_chamado()
+    with pytest.raises(DadosInvalidos, match="atendente"):
+        chamado.assumir(id_atendente=None)
+    assert chamado.status == StatusChamado.ABERTO
+    assert chamado.id_atendente is None
+
+def test_assumir_resolver_reabrir_atendente_permanece():
+    chamado = criar_chamado()
+    chamado.assumir(id_atendente=5)
+    chamado.resolver()
+    chamado.reabrir()
+
+    assert chamado.id_atendente == 5
